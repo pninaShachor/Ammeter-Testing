@@ -9,17 +9,17 @@ class TestLogger:
 
     def _setup_logger(self) -> logging.Logger:
         """
-        הגדרת הלוגר עם פורמט מותאם וכתיבה לקובץ
+        Setup logger with custom format and file output
         """
-        # יצירת תיקיית הלוגים
+        # Create logs directory
         log_dir = "results/logs"
         os.makedirs(log_dir, exist_ok=True)
 
-        # הגדרת שם הקובץ עם תאריך ומזהה הבדיקה
+        # Setup log file name with timestamp and test identifier
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         log_file = f"{log_dir}/{timestamp}_{self._test_name}.log"
 
-        # הגדרת הלוגר
+        # Setup logger
         logger = logging.getLogger(f"test_{self._test_name}")
 
 

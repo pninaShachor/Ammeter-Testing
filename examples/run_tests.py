@@ -1,10 +1,10 @@
 from src.testing.test_framework import AmmeterTestFramework
 
 def main():
-    # יצירת מסגרת הבדיקות
+    # Initialize test framework
     framework = AmmeterTestFramework()
     
-    # הרצת בדיקות לכל סוגי האמפרמטרים
+    # Run tests for all ammeter types
     ammeter_types = ["greenlee", "entes", "circutor"]
     results = {}
     
@@ -12,7 +12,7 @@ def main():
         print(f"Testing {ammeter_type} ammeter...")
         results[ammeter_type] = framework.run_test()
         
-    # השוואת תוצאות
+    # Compare results
     for ammeter_type, result in results.items():
         print(f"\nResults for {ammeter_type}:")
 
