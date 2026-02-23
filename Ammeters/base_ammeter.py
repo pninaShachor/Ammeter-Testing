@@ -24,10 +24,16 @@ class AmmeterEmulatorBase(ABC):
                 with conn:
                     print(f"Connected by {addr}")
                     data = conn.recv(1024)
-                    if data == self.get_current_command:
-                        # Call the specific measure_current() method defined in subclasses
-                        current = self.measure_current()
-                        conn.sendall(str(current).encode('utf-8'))
+                    try:
+                        if data == self.get_current_command:
+                            # Call the specific measure_current() method defined in subclasses
+                            current = self.measure_current()
+                            conn.sendall(str(current).encode('utf-8'))
+                        else:
+                            # Send error response if command doesn't match
+                            conn.sendall(b'ERROR: Invalid command')
+                    except Exception as e:
+                        conn.sendall(f'ERROR: {str(e)}'.encode('utf-8'))
 
     @property
     @abstractmethod
