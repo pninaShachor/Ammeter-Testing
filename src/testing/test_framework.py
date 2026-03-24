@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from ..utils.config import load_config
+from ..utils.logger import TestLogger
 
 
 class AmmeterTestFramework:
@@ -24,6 +25,9 @@ class AmmeterTestFramework:
         Args:
             config_path: Path to configuration file
         """
+        # Initialize logger
+        self.logger = TestLogger("test_framework")
+        
         if not os.path.exists(config_path):
             raise FileNotFoundError(f"Configuration file not found: {config_path}")
         
@@ -84,10 +88,7 @@ class AmmeterTestFramework:
             raise ValueError(f"Unknown ammeter: {ammeter_name}")
 
         config = self.ammeter_configs[ammeter_name]
-        port = config["port"]
-        command = config["command"]
-
-        print(f"Starting test for {ammeter_name} ammeter ({measurements_count} measurements)...")
+        self.logger.info(f"Starting test for {ammeter_name} ammeter ({measurements_count} measurements)...")
 
         measurements = []
         timestamps = []
@@ -112,12 +113,12 @@ class AmmeterTestFramework:
 
                     measurements.append(current_value)
                     timestamps.append(timestamp)
-                    print(f"  Measurement {i + 1}/{measurements_count}: {current_value:.4f}A")
+                    self.logger.info(f"  Measurement {i + 1}/{measurements_count}: {current_value:.4f}A")
 
             except Exception as e:
                 error_msg = str(e)
                 errors.append(f"Measurement {i + 1}: {error_msg}")
-                print(f"  Error in measurement {i + 1}: {error_msg}")
+                self.logger.error(f"  Error in measurement {i + 1}: {error_msg}")
 
             # Small delay between measurements
             time.sleep(0.1)
@@ -177,7 +178,7 @@ class AmmeterTestFramework:
         with open(filepath, 'w') as f:
             json.dump(serializable_results, f, indent=2)
 
-        print(f"📁 Results saved to: {filepath}")
+        self.logger.info(f"📁 Results saved to: {filepath}")
         return filepath
 
     def _make_json_serializable(self, obj):
@@ -260,7 +261,7 @@ class AmmeterTestFramework:
         df = pd.DataFrame(rows)
         df.to_csv(filepath, index=False)
         
-        print(f"📊 Results exported to CSV: {filepath}")
+        self.logger.info(f"📊 Results exported to CSV: {filepath}")
         return filepath
 
     def validate_against_thresholds(self, all_results: Dict[str, Any]) -> Dict[str, Any]:
@@ -425,6 +426,6 @@ class AmmeterTestFramework:
             plot_filename = f"ammeter_comparison_plots_{timestamp}.png"
             plot_filepath = os.path.join(self.results_dir, plot_filename)
             plt.savefig(plot_filepath, dpi=300, bbox_inches='tight', facecolor='white')
-            print(f"📊 Plots saved to: {plot_filepath}")
+            self.logger.info(f"📊 Plots saved to: {plot_filepath}")
 
         plt.show()

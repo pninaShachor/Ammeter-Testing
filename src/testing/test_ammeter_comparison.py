@@ -16,6 +16,7 @@ from Ammeters.Entes_Ammeter import EntesAmmeter
 from Ammeters.Greenlee_Ammeter import GreenleeAmmeter
 
 from .test_framework import AmmeterTestFramework
+from src.utils.logger import TestLogger
 
 
 class AmmeterComparisonTest:
@@ -27,6 +28,9 @@ class AmmeterComparisonTest:
 
     def __init__(self):
         """Initialize the comparison test"""
+        # Initialize logger
+        self.logger = TestLogger("ammeter_comparison")
+        
         # Start ammeter emulators
         self.start_emulators()
 
@@ -41,10 +45,9 @@ class AmmeterComparisonTest:
 
         self.framework = AmmeterTestFramework(config_path)
         self.ammeter_types = ["greenlee", "entes", "circutor"]
-
     def start_emulators(self):
         """Start all ammeter emulators"""
-        print("🚀 Starting ammeter emulators...")
+        self.logger.info("🚀 Starting ammeter emulators...")
 
         # Start each ammeter in a separate thread
         threading.Thread(target=self._run_greenlee_emulator, daemon=True).start()
@@ -52,9 +55,9 @@ class AmmeterComparisonTest:
         threading.Thread(target=self._run_circutor_emulator, daemon=True).start()
 
         # Wait for servers to start
-        print("   Waiting for emulators to initialize...")
+        self.logger.info("   Waiting for emulators to initialize...")
         time.sleep(3)
-        print("✅ Emulators started successfully!")
+        self.logger.info("✅ Emulators started successfully!")
 
     def _run_greenlee_emulator(self):
         """Run Greenlee emulator"""
@@ -81,28 +84,26 @@ class AmmeterComparisonTest:
         Returns:
             Dictionary containing all test results
         """
-        print("Starting Ammeter Comparison Test...")
-        print("This will test all available ammeters and compare their readings.")
-        print()
+        self.logger.info("Starting Ammeter Comparison Test...")
+        self.logger.info("This will test all available ammeters and compare their readings.")
 
         all_results = {}
 
-        print("=" * 60)
-        print("AMMETER COMPARISON TEST")
-        print("=" * 60)
-        print()
+        self.logger.info("=" * 60)
+        self.logger.info("AMMETER COMPARISON TEST")
+        self.logger.info("=" * 60)
 
         # Test each ammeter
         for ammeter_type in self.ammeter_types:
-            print(f"🔍 Testing {ammeter_type.upper()} ammeter...")
+            self.logger.info(f"🔍 Testing {ammeter_type.upper()} ammeter...")
 
             try:
                 result = self.framework.measure_ammeter(ammeter_type, measurements_per_ammeter)
                 all_results[ammeter_type] = result
-                print(f"✅ {ammeter_type} test completed successfully")
+                self.logger.info(f"✅ {ammeter_type} test completed successfully")
 
             except Exception as e:
-                print(f"❌ {ammeter_type} test failed: {e}")
+                self.logger.error(f"❌ {ammeter_type} test failed: {e}")
                 all_results[ammeter_type] = {
                     "ammeter": ammeter_type,
                     "measurements": [],
@@ -112,8 +113,6 @@ class AmmeterComparisonTest:
                     "success_rate": 0.0,
                     "test_time": datetime.now().isoformat()
                 }
-
-            print()
 
         return all_results
 
@@ -256,77 +255,72 @@ class AmmeterComparisonTest:
             all_results: Raw test results
             analysis: Analysis results
         """
-        print("=" * 60)
-        print("ANALYSIS & COMPARISON")
-        print("=" * 60)
-        print()
+        self.logger.info("=" * 60)
+        self.logger.info("ANALYSIS & COMPARISON")
+        self.logger.info("=" * 60)
 
         # Check if we have valid results
         valid_results = {name: result for name, result in all_results.items()
                          if result["measurements"]}
 
         if not valid_results:
-            print("❌ Not enough valid results for comparison")
+            self.logger.error("❌ Not enough valid results for comparison")
             return
 
-        print("📊 DETAILED RESULTS:")
-        print()
+        self.logger.info("📊 DETAILED RESULTS:")
 
         # Individual results
         for ammeter_name, result in all_results.items():
             if result["measurements"]:
                 stats = analysis["individual_analysis"][ammeter_name]["statistics"]
-                print(f"{ammeter_name.upper()}:")
-                print(f"  Average: {stats['mean']:.4f}A")
-                print(f"  Range: {stats['min']:.4f}A - {stats['max']:.4f}A")
-                print(f"  Spread: {stats['range']:.4f}A")
-                print(f"  Success Rate: {result['success_rate']:.1f}%")
+                self.logger.info(f"{ammeter_name.upper()}:")
+                self.logger.info(f"  Average: {stats['mean']:.4f}A")
+                self.logger.info(f"  Range: {stats['min']:.4f}A - {stats['max']:.4f}A")
+                self.logger.info(f"  Spread: {stats['range']:.4f}A")
+                self.logger.info(f"  Success Rate: {result['success_rate']:.1f}%")
                 
                 # Report outliers if any
                 if result.get("outliers"):
-                    print(f"  ⚠️ Outliers Detected: {len(result['outliers'])}")
+                    self.logger.warning(f"  ⚠️ Outliers Detected: {len(result['outliers'])}")
                     for outlier in result["outliers"]:
-                        print(f"    - Measurement #{outlier['index']}: {outlier['value']:.4f}A (Z-score: {outlier['z_score']:.2f})")
+                        self.logger.warning(f"    - Measurement #{outlier['index']}: {outlier['value']:.4f}A (Z-score: {outlier['z_score']:.2f})")
             else:
-                print(f"{ammeter_name.upper()}:")
-                print(f"  Status: ❌ FAILED")
-                print(f"  Errors: {len(result['errors'])}")
-            print()
+                self.logger.error(f"{ammeter_name.upper()}:")
+                self.logger.error(f"  Status: ❌ FAILED")
+                self.logger.error(f"  Errors: {len(result['errors'])}")
         
         # Threshold validation results
         if "validation" in analysis and analysis["validation"]:
             val = analysis["validation"]
-            print("✔️ THRESHOLD VALIDATION:")
+            self.logger.info("✔️ THRESHOLD VALIDATION:")
             if val["overall_status"] == "PASS":
-                print(f"  Status: ✅ PASS - All measurements within thresholds")
+                self.logger.info(f"  Status: ✅ PASS - All measurements within thresholds")
             else:
-                print(f"  Status: ❌ FAIL - {val['total_failures']} measurement(s) out of range")
+                self.logger.error(f"  Status: ❌ FAIL - {val['total_failures']} measurement(s) out of range")
                 for ammeter_name, val_result in val["validation_results"].items():
                     if val_result["status"] == "FAIL" and val_result.get("failures"):
-                        print(f"    {ammeter_name.upper()}:")
+                        self.logger.error(f"    {ammeter_name.upper()}:")
                         for failure in val_result["failures"]:
-                            print(f"      - Measurement #{failure['measurement_num']}: {failure['value']:.4f}A (expected {failure['min_allowed']}-{failure['max_allowed']})")
-            print()
+                            self.logger.error(f"      - Measurement #{failure['measurement_num']}: {failure['value']:.4f}A (expected {failure['min_allowed']}-{failure['max_allowed']})")
 
         # Comparative analysis
         if "comparative_analysis" in analysis and analysis["comparative_analysis"]:
             comp_analysis = analysis["comparative_analysis"]
-            print("🔍 COMPARISON ANALYSIS:")
-            print(f"  Overall Average: {comp_analysis['overall_average']:.4f}A")
-            print(f"  Maximum Difference: {comp_analysis['maximum_difference']:.4f}A")
-            print(f"  Assessment: {comp_analysis['assessment']}")
-            print(
+            self.logger.info("🔍 COMPARISON ANALYSIS:")
+            self.logger.info(f"  Overall Average: {comp_analysis['overall_average']:.4f}A")
+            self.logger.info(f"  Maximum Difference: {comp_analysis['maximum_difference']:.4f}A")
+            self.logger.info(f"  Assessment: {comp_analysis['assessment']}")
+            self.logger.info(
                 f"  Status: {'✅' if comp_analysis['status'] == 'PASS' else '⚠️' if comp_analysis['status'] == 'CAUTION' else '❌'} {comp_analysis['status']}")
-            print()
 
-            print("🎯 RECOMMENDATIONS:")
-            print(
+            self.logger.info("🎯 RECOMMENDATIONS:")
+            self.logger.info(
                 f"  Most Stable: {comp_analysis['most_stable'].upper()} (range: {dict(comp_analysis['stability_ranking'])[comp_analysis['most_stable']]:.4f}A)")
-            print(
+            self.logger.info(
                 f"  Least Stable: {comp_analysis['least_stable'].upper()} (range: {dict(comp_analysis['stability_ranking'])[comp_analysis['least_stable']]:.4f}A)")
 
             if analysis["recommendations"]["requires_calibration"]:
-                print(
+                self.logger.warning(
                     f"  Requires Calibration: {', '.join([name.upper() for name in analysis['recommendations']['requires_calibration']])}")
 
     def run_full_test(self, measurements_per_ammeter: int = 5, save_results: bool = True,
@@ -351,7 +345,7 @@ class AmmeterComparisonTest:
 
             # Save results to file
             if save_results:
-                print("\n📁 Saving results...")
+                self.logger.info("📁 Saving results...")
                 results_file = self.framework.save_results_to_file({
                     "test_results": all_results,
                     "analysis": analysis,
@@ -363,22 +357,22 @@ class AmmeterComparisonTest:
                 })
                 
                 # Export to CSV as well
-                print("📊 Exporting to CSV...")
+                self.logger.info("📊 Exporting to CSV...")
                 csv_file = self.framework.save_results_to_csv(all_results)
 
             # Create and display plots
             if show_plots:
-                print("\n📊 Generating visualization plots...")
+                self.logger.info("📊 Generating visualization plots...")
                 self.framework.create_measurement_plots(all_results)
 
-            print("\n" + "=" * 60)
-            print("TEST COMPLETED SUCCESSFULLY")
-            print("=" * 60)
+            self.logger.info("=" * 60)
+            self.logger.info("TEST COMPLETED SUCCESSFULLY")
+            self.logger.info("=" * 60)
 
         except KeyboardInterrupt:
-            print("\n⚠️ Test interrupted by user")
+            self.logger.warning("⚠️ Test interrupted by user")
         except Exception as e:
-            print(f"\n❌ Test failed with error: {e}")
+            self.logger.error(f"❌ Test failed with error: {e}")
             raise
 
 

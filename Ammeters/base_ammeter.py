@@ -1,7 +1,16 @@
 import socket
 import time
 import random
+import sys
+import os
 from abc import ABC, abstractmethod
+
+# Add parent directory to path to import from src
+current_dir = os.path.dirname(os.path.abspath(__file__))
+project_root = os.path.dirname(current_dir)
+sys.path.insert(0, project_root)
+
+from src.utils.logger import TestLogger
 
 NotImplementedErrorMsg = "Subclasses must implement this property."
 
@@ -9,6 +18,7 @@ class AmmeterEmulatorBase(ABC):
     def __init__(self, port: int):
         self.port = port
         random.seed(time.time())  # Seed the random number generator for each instance
+        self.logger = TestLogger(f"ammeter_{port}")
 
     def start_server(self):
         """
@@ -18,11 +28,11 @@ class AmmeterEmulatorBase(ABC):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.bind(('localhost', self.port))
             s.listen()
-            print(f"{self.__class__.__name__} is running on port {self.port}")
+            self.logger.info(f"{self.__class__.__name__} is running on port {self.port}")
             while True:
                 conn, addr = s.accept()
                 with conn:
-                    print(f"Connected by {addr}")
+                    self.logger.info(f"Connected by {addr}")
                     data = conn.recv(1024)
                     try:
                         if data == self.get_current_command:
