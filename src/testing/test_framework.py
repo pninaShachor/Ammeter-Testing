@@ -70,6 +70,68 @@ class AmmeterTestFramework:
         self.results_dir = "test_results"
         os.makedirs(self.results_dir, exist_ok=True)
 
+    def _measure_with_retry(self, port: int, command: bytes, max_retries: int = 3, initial_delay: float = 0.5) -> Optional[float]:
+        """
+        Attempt to measure ammeter with retry logic and exponential backoff
+        
+        Args:
+            port: Port number of the ammeter
+            command: Command to send to ammeter
+            max_retries: Maximum number of retry attempts (default: 3)
+            initial_delay: Initial delay in seconds before first retry (default: 0.5)
+            
+        Returns:
+            Current value as float, or None if all retries failed
+        """
+        for attempt in range(max_retries):
+            try:
+                # Create socket and connect
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                    sock.settimeout(self.default_timeout)
+                    sock.connect(('localhost', port))
+
+                    # Send command
+                    sock.send(command)
+
+                    # Receive response
+                    response = sock.recv(1024).decode('utf-8').strip()
+                    current_value = float(response)
+                    
+                    # Log success
+                    if attempt > 0:
+                        self.logger.info(f"  ✅ Connection succeeded on attempt {attempt + 1}/{max_retries}")
+                    
+                    return current_value
+
+            except socket.timeout:
+                error_msg = f"Socket timeout (attempt {attempt + 1}/{max_retries})"
+                if attempt < max_retries - 1:
+                    delay = initial_delay * (2 ** attempt)  # Exponential backoff
+                    self.logger.warning(f"  ⚠️ {error_msg}, retrying in {delay:.2f}s...")
+                    time.sleep(delay)
+                else:
+                    self.logger.error(f"  ❌ {error_msg} - giving up")
+                    
+            except ConnectionRefusedError:
+                error_msg = f"Connection refused - ammeter not available (attempt {attempt + 1}/{max_retries})"
+                if attempt < max_retries - 1:
+                    delay = initial_delay * (2 ** attempt)
+                    self.logger.warning(f"  ⚠️ {error_msg}, retrying in {delay:.2f}s...")
+                    time.sleep(delay)
+                else:
+                    self.logger.error(f"  ❌ {error_msg} - giving up")
+                    
+            except Exception as e:
+                error_msg = f"Unexpected error: {str(e)} (attempt {attempt + 1}/{max_retries})"
+                if attempt < max_retries - 1:
+                    delay = initial_delay * (2 ** attempt)
+                    self.logger.warning(f"  ⚠️ {error_msg}, retrying in {delay:.2f}s...")
+                    time.sleep(delay)
+                else:
+                    self.logger.error(f"  ❌ {error_msg} - giving up")
+        
+        return None
+
     def measure_ammeter(self, ammeter_name: str, measurements_count: Optional[int] = None) -> Dict[str, Any]:
         """
         Measure current from a specific ammeter multiple times
@@ -88,6 +150,9 @@ class AmmeterTestFramework:
             raise ValueError(f"Unknown ammeter: {ammeter_name}")
 
         config = self.ammeter_configs[ammeter_name]
+        port = config["port"]
+        command = config["command"]
+
         self.logger.info(f"Starting test for {ammeter_name} ammeter ({measurements_count} measurements)...")
 
         measurements = []
@@ -95,28 +160,20 @@ class AmmeterTestFramework:
         errors = []
 
         for i in range(measurements_count):
-            try:
-                # Record timestamp
-                timestamp = datetime.now()
-
-                # Create socket and connect
-                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                    sock.settimeout(self.default_timeout)
-                    sock.connect(('localhost', port))
-
-                    # Send command
-                    sock.send(command)
-
-                    # Receive response
-                    response = sock.recv(1024).decode('utf-8').strip()
-                    current_value = float(response)
-
-                    measurements.append(current_value)
-                    timestamps.append(timestamp)
-                    self.logger.info(f"  Measurement {i + 1}/{measurements_count}: {current_value:.4f}A")
-
-            except Exception as e:
-                error_msg = str(e)
+            # Record timestamp
+            timestamp = datetime.now()
+            
+            # Use retry logic to measure ammeter
+            current_value = self._measure_with_retry(port, command, max_retries=3, initial_delay=0.5)
+            
+            if current_value is not None:
+                # Measurement succeeded
+                measurements.append(current_value)
+                timestamps.append(timestamp)
+                self.logger.info(f"  Measurement {i + 1}/{measurements_count}: {current_value:.4f}A")
+            else:
+                # All retries failed
+                error_msg = f"Failed to get measurement after 3 retries"
                 errors.append(f"Measurement {i + 1}: {error_msg}")
                 self.logger.error(f"  Error in measurement {i + 1}: {error_msg}")
 
